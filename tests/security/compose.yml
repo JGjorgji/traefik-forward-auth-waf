@@ -27,7 +27,7 @@ services:
       dockerfile: tests/security/Dockerfile.waf
       target: waf
       args:
-        GO_IMAGE: ${GO_IMAGE:-golang:1.26.8-bookworm}
+        GO_IMAGE: ${GO_IMAGE:-golang:1.27.5-trixie}
     user: "65532:65532"
     volumes:
       - ./waf.yml:/config.yml:ro
@@ -67,7 +67,7 @@ services:
       dockerfile: tests/security/Dockerfile.waf
       target: unit
       args:
-        GO_IMAGE: ${GO_IMAGE:-golang:1.26.8-bookworm}
+        GO_IMAGE: ${GO_IMAGE:-golang:1.27.5-trixie}
     profiles: [tools]
     network_mode: none
     mem_limit: 1g

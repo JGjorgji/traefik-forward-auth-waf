@@ -1,4 +1,4 @@
-FROM docker.io/library/golang:1.26.8-bookworm AS builder
+FROM docker.io/library/golang:1.27.5-trixie AS builder
 
 WORKDIR /app
 

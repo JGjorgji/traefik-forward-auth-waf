@@ -1,6 +1,6 @@
 module traefik-forward-auth-waf
 
-go 1.22.7
+go 1.27.5
 
 require (
 	github.com/google/uuid v1.6.0

@@ -2,7 +2,7 @@
 
 ## Current status after Cloudflare compatibility fixes
 
-The corrected lab run passed **240 HTTP checks**, **7 isolation/outage/recovery checks**, and **24 top-level Go tests** with the race detector. Bounded parser fuzzing also passed; the latest count is in `results/fuzz.log`. The Go build image is now 1.26.8 in both the lab and production Dockerfile. Results are limited to the documented subset and tested stack.
+The corrected lab run passed **240 HTTP checks**, **7 isolation/outage/recovery checks**, and **24 top-level Go tests** with the race detector. Bounded parser fuzzing also passed; the latest count is in `results/fuzz.log`. At the time of this run, the lab and production Dockerfile both used Go 1.26.8. Results are limited to the documented subset and tested stack.
 
 The first harness mixed implementation defects with intended-policy assumptions. Checking Cloudflare's documented semantics changed how several results must be interpreted:
 

@@ -85,7 +85,7 @@ A single WAF configuration uses synthetic Host names to select policies, while a
 
 The unsafe control passing means the suite successfully demonstrated a bypass in that deliberately unsafe setup. It does not mean that setup is secure. Never copy port 8082's settings into production.
 
-Pinned defaults are Traefik `v3.7.16`, Go `1.26.8-bookworm`, and Python `3.13.9-alpine3.22`. `TRAEFIK_IMAGE`, `GO_IMAGE`, and `PYTHON_IMAGE` allow explicit replacements, including digest-pinned references. These are test-fixture versions, not a maintenance policy. The lab and production Dockerfile both default to Go 1.26.8; the lab additionally builds the security contract test image. Re-run with the Go and Traefik versions you actually deploy; standard-library and forwarding behavior can differ between releases.
+Pinned defaults are Traefik `v3.7.16`, Go `1.27.5-trixie`, and Python `3.13.9-alpine3.22`. `TRAEFIK_IMAGE`, `GO_IMAGE`, and `PYTHON_IMAGE` allow explicit replacements, including digest-pinned references. These are test-fixture versions, not a maintenance policy. The lab and production Dockerfile both default to Go 1.27.5; the lab additionally builds the security contract test image. Re-run with the Go and Traefik versions you actually deploy; standard-library and forwarding behavior can differ between releases.
 
 Integration fixtures use `requireGeoIP: false` because their real clients are private Docker addresses. An explicit `geo.lab` rule rejects unknown countries. The direct handler contracts separately test strict GeoIP behavior with the same database and no synthetic GeoIP implementation. `8.8.8.8` is only a lookup/spoofed header value; the harness never connects to it.
 
