@@ -3,14 +3,15 @@ FROM ${GO_IMAGE} AS source
 WORKDIR /src
 COPY go.mod go.sum ./
 COPY vendor ./vendor
-COPY *.go ./
+COPY cmd ./cmd
 
 FROM source AS build
-RUN CGO_ENABLED=0 go build -mod=vendor -trimpath -o /waf .
+RUN CGO_ENABLED=0 go build -mod=vendor -trimpath -o /waf ./cmd/traefik-forward-auth-waf
 
 FROM scratch AS waf
 COPY --from=build /waf /waf
 ENTRYPOINT ["/waf", "/config.yml"]
 
 FROM source AS unit
+COPY example-config.yml ./
 

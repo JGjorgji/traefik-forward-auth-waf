@@ -17,6 +17,7 @@ It is a single static Go binary with no runtime dependencies. It does **not** re
 - [Compatibility matrix](#compatibility-matrix)
 - [Limitations](#limitations)
 - [Migration guide](#migration-guide)
+- [Building locally](#building-locally)
 - [Testing](#testing)
 - [Benchmarks](#benchmarks)
 - [Troubleshooting](#troubleshooting)
@@ -605,17 +606,59 @@ Accepted migration note: the local `authheader` field keeps its current
 missing-value behavior — an absent `X-Custom-Auth` evaluates as missing,
 never as an empty string.
 
-## Testing
+## Building locally
+
+From the repository root, run `make build` to produce the native binary
+at `./traefik-forward-auth-waf` with CGO disabled.
+
+Run `make build:dockerfile` to build the Docker image with the same name
+and tag format as the deployment in `docker-services`. The tag comes from
+`git rev-parse --short HEAD`. Uncommitted changes are included in the build
+without changing the tag. This command leaves `latest` untouched.
 
 ```sh
-go test ./...                                          # unit + acceptance
-GEOIP_DB=GeoLite2-Country.mmdb go test .               # geo fixture tests
-GEOIP_DB=... TEST_ASN_DB=GeoLite2-ASN-Test.mmdb go test .  # + ASN fixture tests
-GEOIP_DB=GeoLite2-Country.mmdb go test -tags securitylab .  # security contracts
-go test -race ./...                                    # data races
+make build:dockerfile
+docker image inspect "localhost/traefik-forward-auth-waf:$(git rev-parse --short HEAD)"
+```
+
+## Testing
+
+Run `make check` for the full pre-push suite. It requires Go, Make, Docker
+Compose v2, and readable copies of `GeoLite2-Country.mmdb` and
+`GeoLite2-ASN-Test.mmdb` in the repository root. To use other locations,
+set `GEOIP_DB` and `TEST_ASN_DB` to absolute paths. The full suite requires
+both files so fixture tests cannot silently skip.
+
+| Command | Checks |
+| --- | --- |
+| `make lint` | Go formatting and `go vet` with and without the security lab tag |
+| `make test` | Unit and acceptance tests, then the security-tagged suite with race detection |
+| `make integration` | Docker integration tests, including outage and recovery |
+| `make security` | Isolated Docker security regression suite and bounded parser fuzzing |
+
+Run `make hooks` once per clone to run `make check` before pushing.
+This sets the local Git `core.hooksPath` to `.githooks`. If you already
+use a hook manager, call `make check` from its pre-push hook instead.
+The hook checks the current working tree. Use a clean checkout in CI
+to verify the exact commit.
+
+### Running individual checks
+
+Run these commands from the repository root. Use absolute database paths
+because Go runs tests in the package directory.
+
+```sh
+go test ./...
+go test -race ./...
 go vet ./... && go vet -tags securitylab ./...
-go test -run '^$' -bench . -benchmem                   # benchmarks
-go test -fuzz FuzzCompileRule -fuzztime 30s            # fuzz campaigns
+
+# GeoIP fixtures and security contracts
+export GEOIP_DB="$PWD/GeoLite2-Country.mmdb"
+TEST_ASN_DB="$PWD/GeoLite2-ASN-Test.mmdb" go test ./...
+go test -tags securitylab ./...
+
+go test -run '^$' -bench . -benchmem ./cmd/traefik-forward-auth-waf
+go test -fuzz FuzzCompileRule -fuzztime 30s ./cmd/traefik-forward-auth-waf
 ./tests/integration/run.sh                             # Docker integration lab
 ./tests/security/run.sh                                # adversarial security lab
 ```
@@ -652,12 +695,12 @@ ASN distinction (`1.0.0.1` → AS15169; unrecorded IPs stay missing).
   smuggling, resource exhaustion) against the same topology; see
   `tests/security/FINDINGS.md`.
 
-Coverage: `GEOIP_DB=... go test -cover` reports **90.0%** of statements
+Coverage: `GEOIP_DB=... go test -cover ./...` reports **90.0%** of statements
 (the untestable `main()` entry point is the main residual).
 
 ## Benchmarks
 
-Apple M-series, `go test -bench . -benchmem` (clean representative run):
+Apple M-series, `go test -bench . -benchmem ./...` (clean representative run):
 
 | Benchmark | ns/op | B/op | allocs/op |
 | --- | --- | --- | --- |

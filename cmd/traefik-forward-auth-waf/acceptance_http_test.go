@@ -542,7 +542,7 @@ func TestExampleConfigAdapter(t *testing.T) {
 	if dbPath == "" {
 		t.Skip("GEOIP_DB not set")
 	}
-	data, err := os.ReadFile("example-config.yml")
+	data, err := os.ReadFile("../../example-config.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -682,7 +682,7 @@ func TestExampleConfigAdapter(t *testing.T) {
 // TestExampleConfig loads the shipped example configuration and verifies
 // every documented expression against benign and hostile contexts.
 func TestExampleConfig(t *testing.T) {
-	data, err := os.ReadFile("example-config.yml")
+	data, err := os.ReadFile("../../example-config.yml")
 	if err != nil {
 		t.Fatal(err)
 	}

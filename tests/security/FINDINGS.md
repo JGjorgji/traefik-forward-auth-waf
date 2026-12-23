@@ -93,7 +93,7 @@ These are configuration/evaluation findings, not remote rule injection. Attacker
 | `ip.src in {"10.0.0.0/999"}` | Accepted; invalid CIDR later ignored. | A typo in an IP block can become a silent non-match. Validate at startup. |
 | `http.user_agent wildcard "*evilbot*"` | Rejected with `unexpected word: http.user`. | The documented field cannot be used; the lexer does not consume its underscore. Startup fails, rather than silently bypassing. |
 
-Contracts: the named `TestSecurity*` parser/evaluator cases in `security_contract_test.go`. These use the `securitylab` build tag in the repository root and are copied into the lab unit image. Running `go test ./...` alone does not exercise them.
+Contracts: the named `TestSecurity*` parser/evaluator cases in `security_contract_test.go`. These use the `securitylab` build tag in `cmd/traefik-forward-auth-waf` and are copied into the lab unit image. Running `go test ./...` alone does not exercise them.
 
 ## What held in this test
 

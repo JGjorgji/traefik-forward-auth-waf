@@ -1,4 +1,4 @@
-traefik-forward-auth-waf
+/traefik-forward-auth-waf
 
 # Local GeoIP databases and generated security evidence
 *.mmdb

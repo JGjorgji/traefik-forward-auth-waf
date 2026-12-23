@@ -62,7 +62,7 @@ if [ "$unit_result" -gt 1 ]; then exit 2; fi
 if [ "$unit_result" -gt "$status" ]; then status=$unit_result; fi
 # Run bounded parser fuzzing even if security contracts found issues.
 fuzz_result=0
-compose run --rm --no-deps unit sh -c 'go test -tags=securitylab -mod=vendor -run="^$" -fuzz=FuzzSecurityParserNoPanic -fuzztime=10s -parallel=2 -timeout=45s . > /results/fuzz.log 2>&1; result=$?; cat /results/fuzz.log; exit $result' || fuzz_result=$?
+compose run --rm --no-deps unit sh -c 'go test -tags=securitylab -mod=vendor -run="^$" -fuzz=FuzzSecurityParserNoPanic -fuzztime=10s -parallel=2 -timeout=45s ./cmd/traefik-forward-auth-waf > /results/fuzz.log 2>&1; result=$?; cat /results/fuzz.log; exit $result' || fuzz_result=$?
 if [ "$fuzz_result" -gt 1 ]; then exit 2; fi
 if [ "$fuzz_result" -gt "$status" ]; then status=$fuzz_result; fi
 # Copy the origin-owned ledger out through a one-off attacker (read-only mount).

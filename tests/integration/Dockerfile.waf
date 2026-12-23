@@ -3,8 +3,8 @@ FROM ${GO_IMAGE} AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 COPY vendor ./vendor
-COPY *.go ./
-RUN CGO_ENABLED=0 go build -mod=vendor -trimpath -o /waf .
+COPY cmd ./cmd
+RUN CGO_ENABLED=0 go build -mod=vendor -trimpath -o /waf ./cmd/traefik-forward-auth-waf
 
 FROM scratch
 COPY --from=build /waf /waf

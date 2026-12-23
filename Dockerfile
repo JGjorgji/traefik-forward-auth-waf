@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY . .
 
-RUN CGO_ENABLED=0 go build
+RUN CGO_ENABLED=0 go build ./cmd/traefik-forward-auth-waf
 
 FROM scratch
 

@@ -13,7 +13,7 @@ import (
 
 // Benchmarks for the hot paths. Run with:
 //
-//	go test -run '^$' -bench . -benchmem
+//	go test -run '^$' -bench . -benchmem ./cmd/traefik-forward-auth-waf
 
 func BenchmarkNormalizeRequestURI(b *testing.B) {
 	raw := "/api/v1/users/12345/items?sort=name&page=2&filter=active%3Dtrue"

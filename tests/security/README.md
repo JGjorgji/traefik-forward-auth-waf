@@ -1,6 +1,6 @@
 # Container security harness
 
-This lab attacks the current application and retains evidence of policy bypasses. Security regressions fail the run; the original findings are retained in FINDINGS.md, with the implemented behavior and policy migrations described separately. The added Go contracts use the `securitylab` build tag in the repository root. The regular application test suite can pass while this suite fails.
+This lab attacks the current application and retains evidence of policy bypasses. Security regressions fail the run; the original findings are retained in FINDINGS.md, with the implemented behavior and policy migrations described separately. The added Go contracts use the `securitylab` build tag in `cmd/traefik-forward-auth-waf`. The regular application test suite can pass while this suite fails.
 
 ```text
 attacker ── edge network ── Traefik ── auth network ── WAF
@@ -17,7 +17,7 @@ Four services form the HTTP lab. A temporary, networkless Go test container addi
 
 ## Run
 
-Requirements: Docker with Compose v2 or newer, and a readable GeoLite2 Country database. A host Go or Python installation is unnecessary. To run only the direct contracts with a host Go installation, use `GEOIP_DB="$PWD/GeoLite2-Country.mmdb" go test -tags=securitylab -run=TestSecurity -race .` from the repository root.
+Requirements: Docker with Compose v2 or newer, and a readable GeoLite2 Country database. A host Go or Python installation is unnecessary. To run only the direct contracts with a host Go installation, use `GEOIP_DB="$PWD/GeoLite2-Country.mmdb" go test -tags=securitylab -run=TestSecurity -race ./cmd/traefik-forward-auth-waf` from the repository root.
 
 From the repository root:
 

@@ -6,7 +6,7 @@ import (
 )
 
 // Bounded fuzz targets. Seeds run with the normal suite; run
-// `go test -fuzz FuzzX -fuzztime 30s` for extended campaigns.
+// `go test -fuzz FuzzX -fuzztime 30s ./cmd/traefik-forward-auth-waf` for extended campaigns.
 
 func FuzzNormalizeRequestURI(f *testing.F) {
 	for _, seed := range []string{

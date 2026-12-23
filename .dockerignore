@@ -6,3 +6,4 @@ tests/integration/results
 tests/integration/__pycache__
 **/__pycache__
 **/*.py[cod]
+/traefik-forward-auth-waf
