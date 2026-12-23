@@ -441,10 +441,9 @@ these fields through the request adapter.
 6. Unknown IPs: without `requireGeoIP`, country/continent fall back to `XX`;
    with `requireGeoIP: true`, lookup errors and unknown country/continent
    records deny the request (fail-safe).
-7. GeoLite data is licensed under the [MIT-style GeoLite
-   EULA](https://www.maxmind.com/en/geolite2/eula); attribute MaxMind and
-   plan for periodic updates (the database is loaded once at startup —
-   restart to pick up updates).
+7. Follow [MaxMind's GeoLite EULA](https://www.maxmind.com/en/geolite/eula)
+   for attribution and database updates. Restart the WAF after each update
+   because it loads the database only at startup.
 
 ## Security model
 
@@ -748,5 +747,7 @@ three-valued logic).
 
 ## License
 
-See the repository license. GeoLite2 databases are governed by MaxMind's
-terms, not by this repository.
+This project is licensed under the [Apache License, Version 2.0](LICENSE).
+
+Vendored dependencies retain their original licenses. GeoLite2 databases
+are distributed separately under [MaxMind's GeoLite EULA](https://www.maxmind.com/en/geolite/eula).
