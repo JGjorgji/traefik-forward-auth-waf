@@ -1,0 +1,17 @@
+entryPoints:
+  strict:
+    address: ':8080'
+  sanitized:
+    address: ':8081'
+  # Deliberate negative control: never use insecure=true in production.
+  unsafe:
+    address: ':8082'
+    forwardedHeaders:
+      insecure: true
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+log:
+  level: INFO
+accessLog:
+  format: json

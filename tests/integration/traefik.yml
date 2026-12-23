@@ -1,0 +1,19 @@
+entryPoints:
+  strict:
+    address: ':8080'
+  sanitized:
+    address: ':8081'
+    forwardedHeaders:
+      # Lab-only: the runner is the sole client on an internal network and
+      # injects X-Forwarded-For to control ip.src deterministically. In
+      # Traefik v3 the entry point must trust forwarding headers before the
+      # forwardAuth middleware can preserve them. NEVER enable this on an
+      # internet-facing entry point without trustedIPs.
+      insecure: true
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+log:
+  level: INFO
+accessLog:
+  format: json

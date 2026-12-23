@@ -1,0 +1,73 @@
+name: waf-integration-lab
+
+x-limits: &limits
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  mem_limit: 256m
+  cpus: 1
+  restart: "no"
+
+services:
+  traefik:
+    <<: *limits
+    image: ${TRAEFIK_IMAGE:-traefik:v3.7.16}
+    command: [--configFile=/etc/traefik/traefik.yml]
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./dynamic.yml:/etc/traefik/dynamic.yml:ro
+    networks: [edge, auth, origin]
+    depends_on: [waf, backend]
+
+  waf:
+    <<: *limits
+    build:
+      context: ../..
+      dockerfile: tests/integration/Dockerfile.waf
+    user: "65532:65532"
+    volumes:
+      - ./waf.yml:/config.yml:ro
+      - type: bind
+        source: ${GEOIP_DB:-../../GeoLite2-Country.mmdb}
+        target: /GeoLite2-Country.mmdb
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [auth]
+
+  backend:
+    <<: *limits
+    image: ${PYTHON_IMAGE:-python:3.13.9-alpine3.22}
+    command: [python, -B, /lab/backend.py]
+    volumes:
+      - ./backend.py:/lab/backend.py:ro
+      - receipts:/audit
+    networks: [origin]
+
+  runner:
+    <<: *limits
+    image: ${PYTHON_IMAGE:-python:3.13.9-alpine3.22}
+    profiles: [tools]
+    command: [python, -B, /lab/runner.py]
+    volumes:
+      - ./runner.py:/lab/runner.py:ro
+      - receipts:/audit:ro
+      - ./results:/results
+    # The auth network lets the runner probe the WAF endpoint directly for
+    # the credential 401 cases; every network stays internal (no published
+    # ports), and the WAF has no route to the origin network.
+    networks: [edge, auth]
+    tmpfs: [/tmp:size=16m]
+
+# Only Traefik shares the runner's network. No published ports, socket
+# mounts, privileged containers or host networking.
+networks:
+  edge:
+    internal: true
+  auth:
+    internal: true
+  origin:
+    internal: true
+volumes:
+  receipts:

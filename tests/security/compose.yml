@@ -1,0 +1,103 @@
+name: waf-security-lab
+
+x-limits: &limits
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  mem_limit: 256m
+  cpus: 1
+  restart: "no"
+
+services:
+  traefik:
+    <<: *limits
+    image: ${TRAEFIK_IMAGE:-traefik:v3.7.16}
+    command: [--configFile=/etc/traefik/traefik.yml]
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./dynamic.yml:/etc/traefik/dynamic.yml:ro
+    networks: [edge, auth, origin]
+    depends_on: [waf, backend]
+
+  waf:
+    <<: *limits
+    build:
+      context: ../..
+      dockerfile: tests/security/Dockerfile.waf
+      target: waf
+      args:
+        GO_IMAGE: ${GO_IMAGE:-golang:1.26.8-bookworm}
+    user: "65532:65532"
+    volumes:
+      - ./waf.yml:/config.yml:ro
+      - type: bind
+        source: ${GEOIP_DB:-../../GeoLite2-Country.mmdb}
+        target: /GeoLite2-Country.mmdb
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [auth]
+
+  backend:
+    <<: *limits
+    image: ${PYTHON_IMAGE:-python:3.13.9-alpine3.22}
+    command: [python, -B, /lab/backend.py]
+    volumes:
+      - ./backend.py:/lab/backend.py:ro
+      - receipts:/audit
+    networks: [origin]
+
+  attacker:
+    <<: *limits
+    image: ${PYTHON_IMAGE:-python:3.13.9-alpine3.22}
+    profiles: [tools]
+    command: [python, -B, /lab/attack.py]
+    volumes:
+      - ./attack.py:/lab/attack.py:ro
+      - ./summarize.py:/lab/summarize.py:ro
+      - receipts:/audit:ro
+      - ./results:/results
+    networks: [edge]
+    tmpfs: [/tmp:size=16m]
+
+  unit:
+    build:
+      context: ../..
+      dockerfile: tests/security/Dockerfile.waf
+      target: unit
+      args:
+        GO_IMAGE: ${GO_IMAGE:-golang:1.26.8-bookworm}
+    profiles: [tools]
+    network_mode: none
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      GEOIP_DB: /GeoLite2-Country.mmdb
+    volumes:
+      - ./results:/results
+      - type: bind
+        source: ${GEOIP_DB:-../../GeoLite2-Country.mmdb}
+        target: /GeoLite2-Country.mmdb
+        read_only: true
+        bind:
+          create_host_path: false
+    command:
+      - sh
+      - -c
+      - go test -tags=securitylab -mod=vendor -race -count=1 -timeout=90s -json ./... > /results/unit.json; result=$$?; cat /results/unit.json; exit $$result
+
+# Only Traefik shares the attacker's network. No ports, socket mounts,
+# privileged containers, host networking, or external runtime connectivity.
+networks:
+  edge:
+    internal: true
+  auth:
+    internal: true
+  origin:
+    internal: true
+volumes:
+  receipts:

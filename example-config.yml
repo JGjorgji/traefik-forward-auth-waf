@@ -1,24 +1,86 @@
+# Example configuration for traefik-forward-auth-waf.
+#
+# Every expression in this file is loaded and validated by
+# TestExampleConfig (acceptance_test.go), so the documented examples and the
+# shipped configuration can never drift apart.
+
+# Named lists are referenced in expressions as `field in $name`.
+# Types: string | ip | integer. Limits: 100 lists, 10000 entries each.
+lists:
+  allowed_hosts:
+    type: string
+    values:
+      - example.com
+  allowed_countries:
+    type: string
+    values:
+      - MK
+      - US
+  office_networks:
+    type: ip
+    values:
+      - 198.51.100.0/24
+      - 2001:db8::/32
+
 rules:
+  # Block unrecognized hostnames before any skip or hostname-based policy.
+  # Customize this list for every router using this middleware.
+  - name: reject unexpected hostnames
+    priority: 0
+    action: block
+    rule: 'not lower(http.host) in $allowed_hosts'
+  # An early skip deliberately bypasses all lower-priority rules.
   - name: allow well known
     priority: 1
     action: skip
-    rule: "(http.request.uri wildcard \"/.well-known/*\")"
-  - name: block outside of country
+    rule: 'http.request.uri.path wildcard "/.well-known/*"'
+  # Named lists keep long allow/deny sets readable and precompiled.
+  - name: allow office networks
     priority: 2
-    action: block
-    rule: "(not ip.geoip.country in {\"MK\"}) and (http.host eq \"example.com\")"
-  - name: require auth header
+    action: skip
+    rule: 'ip.src in $office_networks'
+  - name: block outside of country
     priority: 3
     action: block
-    rule: "(http.request.headers[\"Authorization\"] eq \"\")"
-  - name: block specific user agents
+    rule: 'not ip.src.country in $allowed_countries'
+  # Presence only: this does not validate a bearer token.
+  - name: require nonempty auth header
     priority: 4
     action: block
-    rule: "(http.user_agent wildcard \"*bot*\")"
+    rule: 'not any(http.request.headers["authorization"][*] ne "")'
+  - name: block specific user agents
+    priority: 5
+    action: block
+    rule: 'any(http.request.headers["user-agent"][*] wildcard "*bot*")'
+  # Regex rules use Go's RE2 engine and are compiled once at startup.
+  - name: block traversal attempts
+    priority: 6
+    action: block
+    rule: 'http.request.uri.path matches "(\.\.|%2e%2e)"'
 
 server:
-  host: "127.0.0.1"
+  host: "0.0.0.0" # Bind on a private container network; do not publish the auth port.
   port: 1111
-  dbPath: /path/to/GeoLite2-Country.mmdb
-  requireGeoIP: false  # Set to true if you want to block requests when GeoIP fails
-  logLevel: info       # debug, info, warn, error
+  dbPath: /GeoLite2-Country.mmdb
+  # Optional separate MaxMind ASN database. When unset or when the lookup
+  # fails, ip.src.asnum / ip.geoip.asnum evaluate as missing values; this
+  # implementation never fabricates network identity data.
+  # asnDbPath: /GeoLite2-ASN.mmdb
+  requireGeoIP: true # Denies lookup errors AND unknown country/continent records.
+  logLevel: info
+  # URL normalization for rule evaluation (never rewrites the backend request):
+  #   raw        - keep received path bytes untouched
+  #   rfc3986    - RFC 3986 normalization (default)
+  #   cloudflare - backslash->slash, merge slashes, then RFC 3986
+  normalizationMode: rfc3986
+  # Action applied when no rule matches: allow (default) or block.
+  defaultAction: allow
+  # Optional authentication of the ForwardAuth caller (Traefik). The token
+  # must be at least 16 characters; comparison is constant-time.
+  # callerToken: change-me-to-a-long-random-secret
+  # callerTokenHeader: X-Waf-Caller-Token
+  # Trusted proxies whose X-Forwarded-For entries are skipped when resolving
+  # ip.src (rightmost-untrusted algorithm). Without this, the first XFF entry
+  # is used; see the trust-boundary section of README.md.
+  # trustedProxies:
+  #   - 10.0.0.0/8

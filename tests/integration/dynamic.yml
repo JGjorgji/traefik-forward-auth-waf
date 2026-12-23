@@ -1,0 +1,56 @@
+# Traefik wiring for the WAF ForwardAuth chain.
+#
+# Caller-token protection (see the Traefik headers middleware reference):
+#   1. set-caller-token OVERWRITES any client-supplied X-Waf-Caller-Token
+#      with the trusted synthetic value, so a client can never present its
+#      own credential to the WAF;
+#   2. forwardAuth runs with that trusted header present;
+#   3. drop-caller-token REMOVES the header again before the request is
+#      proxied to the origin, so the credential never reaches the backend.
+# The empty-value semantics of customRequestHeaders make (1) an overwrite
+# and (3) a removal. The WAF itself stays on the internal `auth` network.
+http:
+  routers:
+    strict:
+      entryPoints: [strict]
+      rule: 'PathPrefix(`/`)'
+      middlewares: [set-caller-token, forwardauth-strict, drop-caller-token]
+      service: backend
+    sanitized:
+      entryPoints: [sanitized]
+      rule: 'PathPrefix(`/`)'
+      middlewares: [set-caller-token, forwardauth-sanitized, drop-caller-token]
+      service: backend
+  middlewares:
+    # Trusted caller credential for the WAF endpoint (synthetic lab value,
+    # mirrored in waf.yml server.callerToken).
+    set-caller-token:
+      headers:
+        customRequestHeaders:
+          X-Waf-Caller-Token: "lab-synthetic-caller-token-9f3a"
+    # Never forward the caller credential to the origin.
+    drop-caller-token:
+      headers:
+        customRequestHeaders:
+          X-Waf-Caller-Token: ""
+    # strict: Traefik replaces all X-Forwarded-* headers with its own
+    # values; client-supplied forwarding headers are ignored.
+    forwardauth-strict:
+      forwardAuth:
+        address: http://waf:1111/
+        trustForwardHeader: false
+        maxResponseBodySize: 4096
+    # sanitized: Traefik trusts incoming forwarding headers and appends
+    # the real peer. Used to exercise IP-dependent rules deterministically.
+    # Lab-only trust boundary: the runner is the sole client on an internal
+    # network; never enable this on an internet-facing entry point.
+    forwardauth-sanitized:
+      forwardAuth:
+        address: http://waf:1111/
+        trustForwardHeader: true
+        maxResponseBodySize: 4096
+  services:
+    backend:
+      loadBalancer:
+        servers:
+          - url: http://backend:8000

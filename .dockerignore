@@ -1,0 +1,8 @@
+.git
+*.mmdb
+**/*.mmdb
+tests/security/results
+tests/integration/results
+tests/integration/__pycache__
+**/__pycache__
+**/*.py[cod]

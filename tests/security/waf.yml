@@ -1,0 +1,79 @@
+# Synthetic policy fixtures, not a recommended homelab policy.
+# Hostnames let one WAF process exercise independent rules through one backend.
+rules:
+  - name: ip allowlist
+    priority: 1
+    action: skip
+    rule: '(http.host eq "ip.lab") and (ip.src in {"127.0.0.1" "8.8.8.8" "::1"})'
+  - name: ip deny remainder
+    priority: 2
+    action: block
+    rule: 'http.host eq "ip.lab"'
+  - name: geo deny unknown
+    priority: 3
+    action: block
+    rule: '(http.host eq "geo.lab") and (ip.geoip.country eq "XX")'
+  - name: public skip priority control
+    priority: 4
+    action: skip
+    rule: '(http.host eq "skip.lab") and (http.request.uri eq "/public")'
+  - name: admin glob
+    priority: 10
+    action: block
+    rule: '(http.host eq "admin.lab") and (http.request.uri wildcard "/admin*")'
+  - name: admin exact
+    priority: 11
+    action: block
+    rule: '(http.host eq "exact.lab") and (http.request.uri.path eq "/admin")'
+  - name: all repeated header values must be checked
+    priority: 12
+    action: block
+    rule: '(http.host eq "headers.lab") and (any(http.request.headers["x-blocked"][*] contains "yes"))'
+  - name: require exact auth secret
+    priority: 13
+    action: block
+    rule: '(http.host eq "auth.lab") and (authheader ne "harness-secret")'
+  - name: deny bot substring
+    priority: 14
+    action: block
+    rule: '(http.host in {"agent.lab" "skip.lab"}) and (http.user_agent wildcard "*evilbot*")'
+  - name: only get
+    priority: 15
+    action: block
+    rule: '(http.host eq "method.lab") and (http.request.method ne "GET")'
+  - name: hostname guard
+    priority: 16
+    action: block
+    rule: 'lower(http.host) eq "case.lab"'
+  - name: raw URI equality control
+    priority: 20
+    action: block
+    rule: '(http.host eq "uri.lab") and (http.request.uri eq "/admin")'
+  - name: case sensitive host equality control
+    priority: 21
+    action: block
+    rule: 'http.host eq "rawhost.lab"'
+  - name: exact header value control
+    priority: 22
+    action: block
+    rule: '(http.host eq "headers-exact.lab") and any(http.request.headers["x-blocked"][*] eq "yes")'
+  - name: strict wildcard control
+    priority: 23
+    action: block
+    rule: '(http.host eq "strict.lab") and (http.request.uri.path strict wildcard "/Admin*")'
+  - name: boolean precedence
+    priority: 24
+    action: block
+    rule: '(http.host eq "precedence.lab") and (http.request.method eq "POST" or http.request.uri.path eq "/blocked" and proto eq "https")'
+  - name: required header using negated any
+    priority: 25
+    action: block
+    rule: '(http.host eq "header-auth.lab") and not any(http.request.headers["x-token"][*] eq "harness-secret")'
+server:
+  host: 0.0.0.0
+  port: 1111
+  dbPath: /GeoLite2-Country.mmdb
+  # Docker clients have no country. Strict unknown-IP handling is tested by
+  # TestSecurityRequireGeoIPRejectsUnknown against this same real database.
+  requireGeoIP: false
+  logLevel: debug

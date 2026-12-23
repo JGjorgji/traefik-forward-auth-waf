@@ -1,0 +1,33 @@
+http:
+  routers:
+    strict:
+      entryPoints: [strict]
+      rule: 'PathPrefix(`/`)'
+      middlewares: [strict]
+      service: backend
+    sanitized:
+      entryPoints: [sanitized]
+      rule: 'PathPrefix(`/`)'
+      middlewares: [sanitized]
+      service: backend
+    unsafe:
+      entryPoints: [unsafe]
+      rule: 'PathPrefix(`/`)'
+      middlewares: [sanitized]
+      service: backend
+  middlewares:
+    strict:
+      forwardAuth:
+        address: http://waf:1111/
+        trustForwardHeader: false
+        maxResponseBodySize: 4096
+    sanitized:
+      forwardAuth:
+        address: http://waf:1111/
+        trustForwardHeader: true
+        maxResponseBodySize: 4096
+  services:
+    backend:
+      loadBalancer:
+        servers:
+          - url: http://backend:8000

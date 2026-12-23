@@ -1,0 +1,117 @@
+# Functional integration fixtures. These rules exist to exercise the rule
+# engine end to end through a real Traefik instance; they are not a
+# recommended production policy.
+#
+# Hosts are virtual: one Traefik router + one WAF process serve every case,
+# and each rule keys on http.host so decisions stay independent.
+lists:
+  office_networks:
+    type: ip
+    values:
+      - 198.51.100.0/24
+      - 203.0.113.10
+  blocked_agents:
+    type: string
+    values:
+      - EvilBot/2.1
+      - BadCrawler/1.0
+
+rules:
+  # 1. Named IP list, evaluated first: office traffic skips every later rule.
+  - name: allow office networks
+    priority: 1
+    action: skip
+    rule: 'ip.src in $office_networks'
+  # 2. Health checks bypass the WAF entirely.
+  - name: skip health checks
+    priority: 2
+    action: skip
+    rule: 'http.request.uri.path eq "/healthz"'
+  # 3. Named string list with exact values.
+  - name: block listed user agents
+    priority: 3
+    action: block
+    rule: 'http.user_agent in $blocked_agents'
+  # 4. Wildcard against the user agent on a dedicated host.
+  - name: block crawler wildcard
+    priority: 4
+    action: block
+    rule: '(http.host eq "agent.lab") and (http.user_agent wildcard "*BadCrawler*")'
+  # 5. GeoIP: containers have no country record; the XX fallback blocks them.
+  - name: block unknown countries
+    priority: 5
+    action: block
+    rule: '(http.host eq "geo.lab") and (ip.src.country eq "XX")'
+  # 6. RE2 regular expression on the normalized path.
+  - name: block admin paths
+    priority: 6
+    action: block
+    rule: '(http.host eq "admin.lab") and (http.request.uri.path matches "^/admin")'
+  # 7. Literal substring on the normalized path.
+  - name: block traversal attempts
+    priority: 7
+    action: block
+    rule: '(http.host eq "traversal.lab") and (http.request.uri.path contains "..")'
+  # 8. HTTP method.
+  - name: only GET on method.lab
+    priority: 8
+    action: block
+    rule: '(http.host eq "method.lab") and (http.request.method ne "GET")'
+  # 9. Cookie map access (Cloudflare field http.request.cookies is
+  #    Map<Array<String>>: index with [n] or expand with [*]).
+  - name: block stolen session
+    priority: 9
+    action: block
+    rule: '(http.host eq "cookie.lab") and (any(http.request.cookies["session"][*] eq "stolen"))'
+  # 10/11. Priority ordering: the lower-numbered skip wins over the block.
+  - name: skip public pages
+    priority: 10
+    action: skip
+    rule: '(http.host eq "skip.lab") and (http.request.uri.path eq "/public")'
+  - name: block admin glob on skip.lab
+    priority: 11
+    action: block
+    rule: '(http.host eq "skip.lab") and (http.request.uri.path wildcard "/admin*")'
+  # 12. Repeated header values: every value must be checked.
+  - name: block flagged header
+    priority: 12
+    action: block
+    rule: '(http.host eq "headers.lab") and (any(http.request.headers["x-blocked"][*] eq "yes"))'
+  # 13. Query argument map access (values are arrays; any() checks them).
+  - name: block debug mode
+    priority: 13
+    action: block
+    rule: '(http.host eq "query.lab") and (any(http.request.uri.args["mode"][*] eq "debug"))'
+  # 14. Path extension field.
+  - name: block php uploads
+    priority: 14
+    action: block
+    rule: '(http.host eq "ext.lab") and (http.request.uri.path.extension eq "php")'
+  # 15. Strict wildcard: case-sensitive glob.
+  - name: block capitalized admin on strictw.lab
+    priority: 15
+    action: block
+    rule: '(http.host eq "strictw.lab") and (http.request.uri.path strict wildcard "/Admin*")'
+  # 16. Both-rules-match priority test: on skip.lab a /public request with
+  #     this header matches BOTH the skip rule (priority 10) and this block
+  #     rule (priority 16). The lower priority number must win.
+  - name: block forced on skip.lab
+    priority: 16
+    action: block
+    rule: '(http.host eq "skip.lab") and (any(http.request.headers["x-force-block"][*] eq "yes"))'
+
+server:
+  host: 0.0.0.0
+  port: 1111
+  dbPath: /GeoLite2-Country.mmdb
+  # Docker peers have no GeoIP record; the XX fallback (not requireGeoIP)
+  # is what the geo rule exercises here.
+  requireGeoIP: false
+  normalizationMode: rfc3986
+  defaultAction: allow
+  logLevel: info
+  # Synthetic ForwardAuth caller credential (lab-only, never a real
+  # secret). Traefik overwrites any client-supplied value with this one
+  # and strips it again before the origin; see dynamic.yml.
+  callerToken: lab-synthetic-caller-token-9f3a
+  callerTokenHeader: X-Waf-Caller-Token

@@ -1,0 +1,16 @@
+ARG GO_IMAGE=golang:1.26.8-bookworm
+FROM ${GO_IMAGE} AS source
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY vendor ./vendor
+COPY *.go ./
+
+FROM source AS build
+RUN CGO_ENABLED=0 go build -mod=vendor -trimpath -o /waf .
+
+FROM scratch AS waf
+COPY --from=build /waf /waf
+ENTRYPOINT ["/waf", "/config.yml"]
+
+FROM source AS unit
+

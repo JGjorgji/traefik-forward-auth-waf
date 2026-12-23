@@ -1,1 +1,10 @@
 traefik-forward-auth-waf
+
+# Local GeoIP databases and generated security evidence
+*.mmdb
+/tests/security/results/
+/tests/integration/results/
+
+# Python bytecode and caches from the integration lab
+__pycache__/
+*.py[cod]

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"sort"
 	"strings"
 	"testing"
 )
@@ -17,9 +18,9 @@ func TestLexer(t *testing.T) {
 			input: `http.host eq "example.com"`,
 			expected: []Token{
 				{Type: TOKEN_FIELD, Value: "http.host", Position: 0},
-				{Type: TOKEN_COMPARISON, Value: "eq", Position: 4},
-				{Type: TOKEN_STRING, Value: "example.com", Position: 8},
-				{Type: TOKEN_EOF, Value: "", Position: 19},
+				{Type: TOKEN_COMPARISON, Value: "eq", Position: 10},
+				{Type: TOKEN_STRING, Value: "example.com", Position: 13},
+				{Type: TOKEN_EOF, Value: "", Position: 26},
 			},
 			wantErr: false,
 		},
@@ -43,7 +44,7 @@ func TestLexer(t *testing.T) {
 			expected: []Token{
 				{Type: TOKEN_FIELD, Value: "http.request.headers.names", Position: 0},
 				{Type: TOKEN_LBRACKET, Value: "[", Position: 26},
-				{Type: TOKEN_STRING, Value: "0", Position: 27},
+				{Type: TOKEN_NUMBER, Value: "0", Position: 27},
 				{Type: TOKEN_RBRACKET, Value: "]", Position: 28},
 				{Type: TOKEN_COMPARISON, Value: "eq", Position: 30},
 				{Type: TOKEN_STRING, Value: "Content-Type", Position: 33},
@@ -57,19 +58,19 @@ func TestLexer(t *testing.T) {
 			expected: []Token{
 				{Type: TOKEN_LPAREN, Value: "(", Position: 0},
 				{Type: TOKEN_FIELD, Value: "http.request.uri", Position: 1},
-				{Type: TOKEN_COMPARISON, Value: "eq", Position: 5},
-				{Type: TOKEN_STRING, Value: "*.jpg", Position: 9},
-				{Type: TOKEN_RPAREN, Value: ")", Position: 15},
-				{Type: TOKEN_LOGICAL_OP, Value: "and", Position: 17},
-				{Type: TOKEN_LPAREN, Value: "(", Position: 21},
-				{Type: TOKEN_FIELD, Value: "ip.geoip.country", Position: 22},
-				{Type: TOKEN_SET_COMPARISON, Value: "in", Position: 30},
-				{Type: TOKEN_LCURLY, Value: "{", Position: 33},
-				{Type: TOKEN_STRING, Value: "US", Position: 34},
-				{Type: TOKEN_STRING, Value: "MK", Position: 38},
-				{Type: TOKEN_RCURLY, Value: "}", Position: 41},
-				{Type: TOKEN_RPAREN, Value: ")", Position: 42},
-				{Type: TOKEN_EOF, Value: "", Position: 43},
+				{Type: TOKEN_COMPARISON, Value: "eq", Position: 18},
+				{Type: TOKEN_STRING, Value: "*.jpg", Position: 21},
+				{Type: TOKEN_RPAREN, Value: ")", Position: 28},
+				{Type: TOKEN_LOGICAL_OP, Value: "and", Position: 30},
+				{Type: TOKEN_LPAREN, Value: "(", Position: 34},
+				{Type: TOKEN_FIELD, Value: "ip.geoip.country", Position: 35},
+				{Type: TOKEN_SET_COMPARISON, Value: "in", Position: 52},
+				{Type: TOKEN_LCURLY, Value: "{", Position: 55},
+				{Type: TOKEN_STRING, Value: "US", Position: 56},
+				{Type: TOKEN_STRING, Value: "MK", Position: 61},
+				{Type: TOKEN_RCURLY, Value: "}", Position: 65},
+				{Type: TOKEN_RPAREN, Value: ")", Position: 66},
+				{Type: TOKEN_EOF, Value: "", Position: 67},
 			},
 			wantErr: false,
 		},
@@ -109,7 +110,7 @@ func TestLexer(t *testing.T) {
 
 			for i, token := range tokens {
 				expectedToken := tt.expected[i]
-				if token.Type != expectedToken.Type || token.Value != expectedToken.Value {
+				if token.Type != expectedToken.Type || token.Value != expectedToken.Value || token.Position != expectedToken.Position {
 					t.Errorf("token %d mismatch\nwant: {Type:%d Value:%q Position:%d}\ngot:  {Type:%d Value:%q Position:%d}",
 						i, expectedToken.Type, expectedToken.Value, expectedToken.Position,
 						token.Type, token.Value, token.Position)
@@ -311,7 +312,7 @@ func TestEvaluator(t *testing.T) {
 		},
 		{
 			name:       "header access - Authorization header exists",
-			expression: `http.request.headers["Authorization"] eq "Bearer token123"`,
+			expression: `http.request.headers["authorization"][0] eq "Bearer token123"`,
 			context:    map[string]string{},
 			headers: map[string][]string{
 				"Authorization": {"Bearer token123"},
@@ -321,7 +322,7 @@ func TestEvaluator(t *testing.T) {
 		},
 		{
 			name:       "header access - Content-Type wildcard",
-			expression: `http.request.headers["Content-Type"] wildcard "application/*"`,
+			expression: `http.request.headers["content-type"][0] wildcard "application/*"`,
 			context:    map[string]string{},
 			headers: map[string][]string{
 				"Content-Type": {"application/json"},
@@ -337,12 +338,12 @@ func TestEvaluator(t *testing.T) {
 				"Authorization": {"Bearer token123"},
 				"Content-Type":  {"application/json"},
 			},
-			expected: true, // Note: depends on map iteration order, might be flaky
+			expected: true, // canonical-cased names in deterministic sorted order
 			wantErr:  false,
 		},
 		{
 			name:       "header access - case insensitive (lowercase rule, uppercase header)",
-			expression: `http.request.headers["content-type"] eq "application/json"`,
+			expression: `http.request.headers["content-type"][0] eq "application/json"`,
 			context:    map[string]string{},
 			headers: map[string][]string{
 				"Content-Type": {"application/json"},
@@ -351,8 +352,8 @@ func TestEvaluator(t *testing.T) {
 			wantErr:  false,
 		},
 		{
-			name:       "header access - case insensitive (uppercase rule, lowercase header)",
-			expression: `http.request.headers["AUTHORIZATION"] eq "Bearer token123"`,
+			name:       "header access - case insensitive (normalized key, lowercase header)",
+			expression: `http.request.headers["authorization"][0] eq "Bearer token123"`,
 			context:    map[string]string{},
 			headers: map[string][]string{
 				"authorization": {"Bearer token123"},
@@ -361,8 +362,8 @@ func TestEvaluator(t *testing.T) {
 			wantErr:  false,
 		},
 		{
-			name:       "header access - case insensitive (mixed case)",
-			expression: `http.request.headers["X-Custom-Header"] eq "custom-value"`,
+			name:       "header access - case insensitive wire header",
+			expression: `http.request.headers["x-custom-header"][0] eq "custom-value"`,
 			context:    map[string]string{},
 			headers: map[string][]string{
 				"x-custom-header": {"custom-value"},
@@ -371,25 +372,38 @@ func TestEvaluator(t *testing.T) {
 			wantErr:  false,
 		},
 		{
-			name:       "missing variable",
+			// INTENTIONAL BEHAVIOR CHANGE: the original engine returned an
+			// error for a missing field. Cloudflare's documented nil
+			// comparison table makes a missing value compare false for eq
+			// against a present value instead of failing evaluation.
+			name:       "missing variable compares as nil",
 			expression: `http.host eq "example.com"`,
 			context:    map[string]string{},
-			wantErr:    true,
+			expected:   false,
+			wantErr:    false,
+		},
+		{
+			// Both sides missing: Cloudflare's nil table says nil eq nil.
+			name:       "missing equals missing",
+			expression: `http.host eq http.referer`,
+			context:    map[string]string{},
+			expected:   true,
+			wantErr:    false,
 		},
 		{
 			name:       "missing header",
-			expression: `http.request.headers["Missing"] eq "value"`,
+			expression: `http.request.headers["missing"][0] eq "value"`,
 			context:    map[string]string{},
 			headers:    map[string][]string{},
 			expected:   false, // Empty string != "value"
 			wantErr:    false,
 		},
 		{
-			name:       "missing header check for empty",
-			expression: `http.request.headers["Missing"] eq ""`,
+			name:       "missing header is distinct from empty",
+			expression: `http.request.headers["missing"][0] eq ""`,
 			context:    map[string]string{},
 			headers:    map[string][]string{},
-			expected:   true, // Empty string == ""
+			expected:   false, // A missing indexed value is nil, not an empty string.
 			wantErr:    false,
 		},
 	}
@@ -407,10 +421,26 @@ func TestEvaluator(t *testing.T) {
 			ctx := NewContext()
 			ctx.Variables = tt.context
 			if tt.headers != nil {
-				// Normalize header names to lowercase for case-insensitive matching per HTTP spec
+				// Mirror the adapter: lowercase map keys for lookup, plus
+				// aligned canonical-cased name/value arrays (one name per
+				// value, deterministic sorted name order).
+				groups := make([]struct {
+					name   string
+					values []string
+				}, 0, len(tt.headers))
 				for headerName, headerValues := range tt.headers {
 					ctx.Headers[strings.ToLower(headerName)] = headerValues
-					ctx.OriginalNames = append(ctx.OriginalNames, headerName)
+					groups = append(groups, struct {
+						name   string
+						values []string
+					}{headerName, headerValues})
+				}
+				sort.Slice(groups, func(i, j int) bool { return groups[i].name < groups[j].name })
+				for _, g := range groups {
+					for range g.values {
+						ctx.HeaderNames = append(ctx.HeaderNames, g.name)
+					}
+					ctx.HeaderValues = append(ctx.HeaderValues, g.values...)
 				}
 			}
 
